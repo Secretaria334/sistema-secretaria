@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Agendamentos - Centro de Diagnóstico</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .tab-active { border-bottom: 3px solid #0284c7; color: #0284c7; font-weight: 600; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- SCREEN 1: LOGIN -->
+    <div id="screen-login" class="flex-1 flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 w-full max-w-md space-y-6">
+            <div class="text-center space-y-2">
+                <div class="inline-flex bg-sky-800 text-white p-3 rounded-2xl font-bold text-2xl mb-1">CDM</div>
+                <h1 class="text-xl font-bold text-slate-800">Acesso ao Sistema</h1>
+                <p class="text-xs text-slate-500">Centro de Diagnóstico - Secretaria de Saúde</p>
+            </div>
+
+            <form onsubmit="realizarLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Perfil de Acesso</label>
+                    <select id="login-perfil" onchange="ajustarCamposLogin()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                        <option value="marcador">Marcador / Recepcionista</option>
+                        <option value="medico">Médico (Atendimento Nominal)</option>
+                        <option value="gestor">Gestor</option>
+                        <option value="adm">Administrador (ADM)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Usuário / Login</label>
+                    <input type="text" id="login-usuario" required placeholder="Digite seu usuário..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Senha</label>
+                    <input type="password" id="login-senha" required placeholder="••••••••" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-sky-800 hover:bg-sky-900 text-white font-semibold rounded-xl text-sm transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> Entrar no Sistema
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SCREEN 2: SISTEMA PRINCIPAL -->
+    <div id="screen-app" class="hidden flex-1 flex flex-col">
+        <!-- TOP HEADER -->
+        <header class="bg-sky-800 text-white shadow-md no-print">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white p-2 rounded-lg text-sky-800 font-bold text-xl">CDM</div>
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight">Centro de Diagnóstico</h1>
+                        <p class="text-xs text-sky-200">Secretaria Municipal de Saúde</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <div class="text-right hidden md:block">
+                        <p id="user-display-name" class="font-semibold text-sm">Operador</p>
+                        <p id="user-display-role" class="text-xs text-sky-200">Perfil: Recepcionista</p>
+                    </div>
+                    <button onclick="solicitarTrocaPerfil()" class="bg-sky-700 hover:bg-sky-600 px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1">
+                        <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                        <span>Alterar Perfil</span>
+                    </button>
+                    <button onclick="logout()" class="bg-sky-900 hover:bg-sky-950 px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Sair</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN NAVIGATION TABS -->
+        <nav class="bg-white border-b border-slate-200 shadow-sm no-print">
+            <div class="max-w-7xl mx-auto px-4 flex space-x-8 overflow-x-auto">
+                <button onclick="switchTab('agenda-aberta')" id="tab-agenda-aberta" class="py-3 px-1 text-sm font-medium border-b-2 tab-active transition flex items-center gap-2 menu-atendimento">
+                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                    <span>Agenda Aberta (Pacientes)</span>
+                </button>
+                <button onclick="switchTab('agendamento')" id="tab-agendamento" class="py-3 px-1 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-sky-700 transition flex items-center gap-2 menu-atendimento">
+                    <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    <span>Nova Marcação</span>
+                </button>
+                <button onclick="switchTab('minha-lista-medica')" id="tab-minha-lista-medica" class="py-3 px-1 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-sky-700 transition flex items-center gap-2 menu-medico-only">
+                    <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                    <span>Minha Lista de Atendimento Nominal</span>
+                </button>
+                <button onclick="switchTab('gestao-medicos')" id="tab-gestao-medicos" class="py-3 px-1 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-sky-700 transition flex items-center gap-2 menu-admin-only">
+                    <i data-lucide="stethoscope" class="w-4 h-4"></i>
+                    <span>Gestão de Médicos e Agendas</span>
+                </button>
+                <button onclick="switchTab('gestao-ubs')" id="tab-gestao-ubs" class="py-3 px-1 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-sky-700 transition flex items-center gap-2 menu-admin-only">
+                    <i data-lucide="building-2" class="w-4 h-4"></i>
+                    <span>Cadastro de UBS</span>
+                </button>
+                <button onclick="switchTab('gestao-usuarios')" id="tab-gestao-usuarios" class="py-3 px-1 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-sky-700 transition flex items-center gap-2 menu-adm-only">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Gerenciamento de Usuários</span>
+                </button>
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 px-1 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-sky-700 transition flex items-center gap-2 menu-admin-only">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Painel do Gestor</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- CONTENT CONTAINERS -->
+        <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">
+
+            <!-- TAB 0: AGENDA ABERTA -->
+            <section id="sec-agenda-aberta" class="block space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Agenda Aberta de Atendimentos</h2>
+                            <p class="text-sm text-slate-500">Selecione o médico ou exame para consultar a lista completa de pacientes marcados.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Filtrar por Médico / Exame</label>
+                            <select id="agenda-filtro-medico" onchange="carregarPacientesAgendaAberta()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+                                <option value="">Todos os Médicos / Exames</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Filtrar por Data</label>
+                            <input type="date" id="agenda-filtro-data" onchange="carregarPacientesAgendaAberta()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="limparFiltrosAgenda()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition w-full">Limpar Filtros</button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600">
+                            <thead class="bg-sky-800 text-white font-semibold uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-3">Data / Hora</th>
+                                    <th class="p-3">Paciente</th>
+                                    <th class="p-3">CPF / SUS</th>
+                                    <th class="p-3">Exame / Médico</th>
+                                    <th class="p-3">ACS / UBS Origem</th>
+                                    <th class="p-3">Marcado Por</th>
+                                    <th class="p-3 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-agenda-aberta" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 1: FORMULÁRIO DE NOVA MARCAÇÃO -->
+            <section id="sec-agendamento" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-xl font-bold text-slate-800 border-b pb-4 mb-6">Formulário de Marcação de Exame</h2>
+                    <form id="form-agendamento" onsubmit="salvarAgendamento(event)" class="space-y-6">
+                        <div>
+                            <h3 class="text-sm font-semibold text-sky-800 uppercase tracking-wider mb-4">1. Identificação do Paciente</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div class="lg:col-span-2">
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Nome Completo *</label>
+                                    <input type="text" id="paciente-nome" required placeholder="Ex: Maria Silva" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">CPF *</label>
+                                    <input type="text" id="paciente-cpf" required placeholder="000.000.000-00" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Cartão SUS *</label>
+                                    <input type="text" id="paciente-sus" required placeholder="700000000000000" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Telefone *</label>
+                                    <input type="text" id="paciente-telefone" required placeholder="(82) 99999-0000" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-100">
+                            <h3 class="text-sm font-semibold text-sky-800 uppercase tracking-wider mb-4">2. Origem do Paciente</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Agente de Saúde (ACS) *</label>
+                                    <input type="text" id="agente-nome" required placeholder="Ex: Carlos Eduardo" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Unidade Básica de Saúde (UBS) *</label>
+                                    <!-- SELEÇÃO DINÂMICA DE UBS CADASTRAIS -->
+                                    <select id="unidade-saude-select" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                        <option value="">Selecione a UBS...</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-100">
+                            <h3 class="text-sm font-semibold text-sky-800 uppercase tracking-wider mb-4">3. Exame e Agenda</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Tipo de Exame *</label>
+                                    <select id="exame-tipo" required onchange="filtrarMedicosPorExame()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                        <option value="">Cadastre médicos primeiro...</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Médico Responsável *</label>
+                                    <select id="medico-select" required onchange="carregarAgendasDisponiveis()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                        <option value="">Selecione o exame primeiro...</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Vaga na Agenda *</label>
+                                    <select id="agenda-slot" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                        <option value="">Selecione o médico primeiro...</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-100 flex justify-end gap-3">
+                            <button type="submit" class="px-6 py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm rounded-xl transition">Confirmar Agendamento</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 2: MINHA LISTA DE ATENDIMENTO NOMINAL (MÉDICO) -->
+            <section id="sec-minha-lista-medica" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+                    <div class="flex justify-between items-center border-b pb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Lista Nominal de Pacientes</h2>
+                            <p class="text-sm text-slate-500">Pacientes agendados exclusivamente para o seu atendimento.</p>
+                        </div>
+                        <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-xs font-medium hover:bg-slate-900 transition flex items-center gap-1.5 no-print">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Imprimir Lista Nominal
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600">
+                            <thead class="bg-sky-900 text-white font-semibold uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-3">Data / Horário</th>
+                                    <th class="p-3">Nome do Paciente</th>
+                                    <th class="p-3">CPF</th>
+                                    <th class="p-3">Cartão SUS</th>
+                                    <th class="p-3">Procedimento / Exame</th>
+                                    <th class="p-3">Telefone</th>
+                                    <th class="p-3">UBS Origem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-lista-medico" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: GESTÃO DE MÉDICOS E AGENDAS -->
+            <section id="sec-gestao-medicos" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+                    <h3 class="text-lg font-bold text-slate-800">Abrir Nova Agenda para Médico</h3>
+                    <form onsubmit="abrirAgendaMedico(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Médico</label>
+                            <select id="abrir-agenda-medico-id" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Data</label>
+                            <input type="date" id="abrir-agenda-data" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Horário</label>
+                            <input type="time" id="abrir-agenda-hora" required value="08:00" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Vagas</label>
+                            <input type="number" id="abrir-agenda-vagas" min="1" value="15" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                        </div>
+                        <div class="md:col-span-4">
+                            <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl transition">Abrir Grade na Agenda</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 4: CADASTRO DE UNIDADES BÁSICAS DE SAÚDE (UBS) -->
+            <section id="sec-gestao-ubs" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                        <h3 class="text-lg font-bold text-slate-800 mb-4">Cadastrar Nova UBS</h3>
+                        <form onsubmit="cadastrarUBS(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Nome da UBS / Posto de Saúde</label>
+                                <input type="text" id="novo-ubs-nome" required placeholder="Ex: UBS Centro - Dona Maria" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Bairro / Comunidade</label>
+                                <input type="text" id="novo-ubs-bairro" placeholder="Ex: Centro" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm rounded-xl transition">Salvar UBS</button>
+                        </form>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                        <h3 class="text-lg font-bold text-slate-800">Unidades Básicas Cadastradas</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-600">
+                                <thead class="bg-slate-100 text-slate-700 font-semibold uppercase tracking-wider">
+                                    <tr>
+                                        <th class="p-3">Nome da UBS</th>
+                                        <th class="p-3">Bairro</th>
+                                        <th class="p-3 text-center">Ação</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-ubs-cadastradas" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: GERENCIAMENTO DE USUÁRIOS (ADM) -->
+            <section id="sec-gestao-usuarios" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                        <h3 class="text-lg font-bold text-slate-800 mb-4">Cadastrar Usuário (Médico / Marcador)</h3>
+                        <form onsubmit="cadastrarUsuarioPeloAdm(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Tipo de Perfil</label>
+                                <select id="novo-user-perfil" onchange="toggleCamposMedicoForm()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                    <option value="marcador">Marcador / Recepcionista</option>
+                                    <option value="medico">Médico</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Nome Completo</label>
+                                <input type="text" id="novo-user-nome" required placeholder="Ex: Maria Santos ou Dr. Carlos" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                            </div>
+
+                            <div id="campos-especificos-medico" class="hidden space-y-3 pt-2 border-t border-slate-100">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">CRM</label>
+                                    <input type="text" id="novo-medico-crm" placeholder="CRM 12345/AL" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Exames Atendidos (separados por vírgula)</label>
+                                    <input type="text" id="novo-medico-exames-input" placeholder="Ultrassonografia, Raio-X" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                                <p class="text-xs font-bold text-sky-800">Credenciais de Acesso:</p>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Usuário / Login</label>
+                                    <input type="text" id="novo-user-login" required placeholder="login.usuario" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none bg-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Senha de Acesso</label>
+                                    <input type="password" id="novo-user-senha" required placeholder="••••••••" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none bg-white">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm rounded-xl transition">Salvar Usuário</button>
+                        </form>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                        <div class="flex justify-between items-center border-b pb-4">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Usuários Cadastrados no Sistema</h3>
+                                <p class="text-xs text-slate-500">Visualize senhas, altere credenciais ou exclua usuários cadastrados.</p>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-600">
+                                <thead class="bg-slate-100 text-slate-700 font-semibold uppercase tracking-wider">
+                                    <tr>
+                                        <th class="p-3">Nome</th>
+                                        <th class="p-3">Perfil</th>
+                                        <th class="p-3">Usuário</th>
+                                        <th class="p-3">Senha</th>
+                                        <th class="p-3 text-center">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-usuarios-cadastrados" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 6: PAINEL DO GESTOR COM RANKING DE UBS -->
+            <section id="sec-dashboard" class="hidden space-y-6">
+                <!-- CARDS RESUMO -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium uppercase">Total Agendados</p>
+                        <h4 id="dash-total" class="text-2xl font-bold text-slate-800">0</h4>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium uppercase">Médicos Ativos</p>
+                        <h4 id="dash-medicos" class="text-2xl font-bold text-slate-800">0</h4>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium uppercase">UBSs Cadastradas</p>
+                        <h4 id="dash-ubss" class="text-2xl font-bold text-slate-800">0</h4>
+                    </div>
+                </div>
+
+                <!-- RANKING DE UNIDADES BÁSICAS DE SAÚDE -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                    <div class="flex justify-between items-center border-b pb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i>
+                                Ranking de Atendimentos por Unidade Básica de Saúde (UBS)
+                            </h3>
+                            <p class="text-xs text-slate-500">Unidades de saúde com maior quantidade de pacientes agendados para realizar exames.</p>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600">
+                            <thead class="bg-slate-100 text-slate-700 font-semibold uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-3 w-16 text-center">Posição</th>
+                                    <th class="p-3">Nome da Unidade Básica de Saúde (UBS)</th>
+                                    <th class="p-3 text-center">Total de Exames Agendados</th>
+                                    <th class="p-3 w-1/3">Representação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-ranking-ubs" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        const SENHA_ADM = "adm1234";
+        const SENHA_GESTOR = "gestor 123456";
+
+        let currentUserRole = null; 
+        let currentUserName = "";
+        let currentMedicoObj = null;
+
+        // BANCO EM MEMÓRIA
+        let unidaesSaude = ["UBS Centro", "UBS Bairro Novo", "UBS Zona Rural"]; 
+        let usuariosCadastrados = []; 
+        let medicos = [];
+        let agendas = [];
+        let agendamentos = [];
+
+        function ajustarCamposLogin() {
+            const perfil = document.getElementById("login-perfil").value;
+            const campoUsuario = document.getElementById("login-usuario");
+            
+            if (perfil === "adm" || perfil === "gestor") {
+                campoUsuario.value = perfil;
+                campoUsuario.setAttribute("readonly", "readonly");
+            } else {
+                campoUsuario.value = "";
+                campoUsuario.removeAttribute("readonly");
+            }
+        }
+
+        function realizarLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById("login-usuario").value.trim();
+            const pass = document.getElementById("login-senha").value.trim();
+            const perfil = document.getElementById("login-perfil").value;
+
+            if (perfil === "adm") {
+                if (pass !== SENHA_ADM) {
+                    alert("Senha de ADM incorreta!");
+                    return;
+                }
+                currentUserName = "Administrador Sistema";
+            } else if (perfil === "gestor") {
+                if (pass !== SENHA_GESTOR) {
+                    alert("Senha de Gestor incorreta!");
+                    return;
+                }
+                currentUserName = "Gestor Municipal";
+            } else if (perfil === "marcador") {
+                const u = usuariosCadastrados.find(x => x.perfil === "marcador" && x.usuario === user && x.senha === pass);
+                if (!u) {
+                    alert("Usuário ou senha de Marcador/Recepcionista inválidos!");
+                    return;
+                }
+                currentUserName = u.nome;
+            } else if (perfil === "medico") {
+                const m = medicos.find(x => x.usuario === user && x.senha === pass);
+                if (!m) {
+                    alert("Usuário ou senha de Médico inválidos!");
+                    return;
+                }
+                currentMedicoObj = m;
+                currentUserName = m.nome;
+            }
+
+            currentUserRole = perfil;
+
+            document.getElementById("screen-login").classList.add("hidden");
+            document.getElementById("screen-app").classList.remove("hidden");
+
+            document.getElementById("user-display-name").innerText = currentUserName;
+            
+            let labelRole = "Marcador";
+            if (perfil === "gestor") labelRole = "Gestor";
+            if (perfil === "adm") labelRole = "Administrador ADM";
+            if (perfil === "medico") labelRole = "Médico";
+            document.getElementById("user-display-role").innerText = `Perfil: ${labelRole}`;
+
+            document.querySelectorAll(".menu-adm-only").forEach(el => {
+                el.style.display = perfil === "adm" ? "flex" : "none";
+            });
+
+            document.querySelectorAll(".menu-admin-only").forEach(el => {
+                el.style.display = (perfil === "gestor" || perfil === "adm") ? "flex" : "none";
+            });
+
+            document.querySelectorAll(".menu-atendimento").forEach(el => {
+                el.style.display = perfil === "medico" ? "none" : "flex";
+            });
+
+            document.querySelectorAll(".menu-medico-only").forEach(el => {
+                el.style.display = perfil === "medico" ? "flex" : "none";
+            });
+
+            lucide.createIcons();
+
+            if (perfil === "medico") {
+                switchTab('minha-lista-medica');
+            } else if (perfil === "adm") {
+                switchTab('gestao-usuarios');
+            } else {
+                switchTab('agenda-aberta');
+            }
+        }
+
+        function solicitarTrocaPerfil() {
+            alert("Para alterar o perfil de acesso, confirme seu login e senha novamente.");
+            logout();
+        }
+
+        function logout() {
+            currentUserRole = null;
+            currentMedicoObj = null;
+            document.getElementById("login-usuario").value = "";
+            document.getElementById("login-senha").value = "";
+            document.getElementById("screen-login").classList.remove("hidden");
+            document.getElementById("screen-app").classList.add("hidden");
+            ajustarCamposLogin();
+        }
+
+        function switchTab(tabId) {
+            ['agenda-aberta', 'agendamento', 'minha-lista-medica', 'gestao-medicos', 'gestao-ubs', 'gestao-usuarios', 'dashboard'].forEach(id => {
+                const sec = document.getElementById('sec-' + id);
+                const tab = document.getElementById('tab-' + id);
+                if (sec) sec.classList.add('hidden');
+                if (tab) {
+                    tab.classList.remove('tab-active');
+                    tab.classList.add('border-transparent', 'text-slate-600');
+                }
+            });
+
+            document.getElementById('sec-' + tabId).classList.remove('hidden');
+            const activeBtn = document.getElementById('tab-' + tabId);
+            if (activeBtn) {
+                activeBtn.classList.add('tab-active');
+                activeBtn.classList.remove('border-transparent', 'text-slate-600');
+            }
+
+            if (tabId === 'agenda-aberta') carregarPacientesAgendaAberta();
+            if (tabId === 'agendamento') atualizarSelectUBS();
+            if (tabId === 'minha-lista-medica') carregarListaNominalMedico();
+            if (tabId === 'gestao-ubs') carregarTabelaUBS();
+            if (tabId === 'gestao-usuarios') carregarTabelaUsuarios();
+            if (tabId === 'dashboard') atualizarDashboard();
+        }
+
+        // GERENCIAMENTO DE UBS
+        function cadastrarUBS(e) {
+            e.preventDefault();
+            const nome = document.getElementById("novo-ubs-nome").value.trim();
+            const bairro = document.getElementById("novo-ubs-bairro").value.trim();
+            const ubsFormatada = bairro ? `${nome} (${bairro})` : nome;
+
+            if (unidaesSaude.includes(ubsFormatada)) {
+                alert("Esta UBS já está cadastrada!");
+                return;
+            }
+
+            unidaesSaude.push(ubsFormatada);
+            e.target.reset();
+            carregarTabelaUBS();
+            atualizarSelectUBS();
+            alert("Unidade Básica de Saúde cadastrada com sucesso!");
+        }
+
+        function carregarTabelaUBS() {
+            const tbody = document.getElementById("tbody-ubs-cadastradas");
+            tbody.innerHTML = "";
+
+            if (unidaesSaude.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-slate-400">Nenhuma UBS cadastrada.</td></tr>`;
+                return;
+            }
+
+            unidaesSaude.forEach(ubs => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-slate-800">${ubs}</td>
+                    <td class="p-3 text-slate-500">Unidade Municipal</td>
+                    <td class="p-3 text-center">
+                        <button onclick="excluirUBS('${ubs}')" class="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[10px] font-medium transition">Excluir</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function excluirUBS(ubs) {
+            if (confirm(`Deseja excluir a unidade ${ubs}?`)) {
+                unidaesSaude = unidaesSaude.filter(u => u !== ubs);
+                carregarTabelaUBS();
+                atualizarSelectUBS();
+            }
+        }
+
+        function atualizarSelectUBS() {
+            const select = document.getElementById("unidade-saude-select");
+            select.innerHTML = '<option value="">Selecione a UBS...</option>';
+            unidaesSaude.forEach(u => {
+                select.innerHTML += `<option value="${u}">${u}</option>`;
+            });
+        }
+
+        function toggleCamposMedicoForm() {
+            const perfil = document.getElementById("novo-user-perfil").value;
+            const camposMed = document.getElementById("campos-especificos-medico");
+            if (perfil === "medico") {
+                camposMed.classList.remove("hidden");
+            } else {
+                camposMed.classList.add("hidden");
+            }
+        }
+
+        function cadastrarUsuarioPeloAdm(e) {
+            e.preventDefault();
+            const perfil = document.getElementById("novo-user-perfil").value;
+            const nome = document.getElementById("novo-user-nome").value.trim();
+            const usuario = document.getElementById("novo-user-login").value.trim();
+            const senha = document.getElementById("novo-user-senha").value.trim();
+
+            const existeUser = usuariosCadastrados.some(u => u.usuario === usuario) || medicos.some(m => m.usuario === usuario);
+            if (existeUser) {
+                alert("Este usuário já está cadastrado no sistema!");
+                return;
+            }
+
+            if (perfil === "medico") {
+                const crm = document.getElementById("novo-medico-crm").value.trim();
+                const examesInput = document.getElementById("novo-medico-exames-input").value;
+                const exames = examesInput.split(',').map(x => x.trim()).filter(x => x.length > 0);
+
+                const novoM = { id: medicos.length + 1, nome, crm, exames, usuario, senha, perfil: "medico" };
+                medicos.push(novoM);
+                usuariosCadastrados.push(novoM);
+            } else {
+                const novoU = { id: usuariosCadastrados.length + 1, nome, usuario, senha, perfil: "marcador" };
+                usuariosCadastrados.push(novoU);
+            }
+
+            atualizarSelects();
+            carregarTabelaUsuarios();
+            e.target.reset();
+            toggleCamposMedicoForm();
+            alert(`Usuário (${perfil.toUpperCase()}) cadastrado com sucesso!`);
+        }
+
+        function carregarTabelaUsuarios() {
+            const tbody = document.getElementById("tbody-usuarios-cadastrados");
+            tbody.innerHTML = "";
+
+            if (usuariosCadastrados.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Nenhum usuário cadastrado pelo ADM.</td></tr>`;
+                return;
+            }
+
+            usuariosCadastrados.forEach(u => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-slate-800">${u.nome}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${u.perfil === 'medico' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">${u.perfil.toUpperCase()}</span></td>
+                    <td class="p-3 font-medium">${u.usuario}</td>
+                    <td class="p-3 font-mono text-slate-700">${u.senha}</td>
+                    <td class="p-3 text-center space-x-2">
+                        <button onclick="alterarSenhaUsuario('${u.usuario}')" class="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-[10px] font-medium transition">Alterar Senha</button>
+                        <button onclick="excluirUsuario('${u.usuario}')" class="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[10px] font-medium transition">Excluir</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function alterarSenhaUsuario(usuario) {
+            const novaSenha = prompt(`Digite a nova senha para o usuário (${usuario}):`);
+            if (novaSenha && novaSenha.trim() !== "") {
+                const u = usuariosCadastrados.find(x => x.usuario === usuario);
+                if (u) u.senha = novaSenha.trim();
+
+                const m = medicos.find(x => x.usuario === usuario);
+                if (m) m.senha = novaSenha.trim();
+
+                carregarTabelaUsuarios();
+                alert("Senha atualizada com sucesso!");
+            }
+        }
+
+        function excluirUsuario(usuario) {
+            if (confirm(`Tem certeza que deseja excluir o usuário (${usuario})?`)) {
+                usuariosCadastrados = usuariosCadastrados.filter(x => x.usuario !== usuario);
+                medicos = medicos.filter(x => x.usuario !== usuario);
+                carregarTabelaUsuarios();
+                atualizarSelects();
+                alert("Usuário excluído com sucesso!");
+            }
+        }
+
+        function carregarPacientesAgendaAberta() {
+            const tbody = document.getElementById("tbody-agenda-aberta");
+            const filtroMedico = document.getElementById("agenda-filtro-medico").value;
+            const filtroData = document.getElementById("agenda-filtro-data").value;
+
+            tbody.innerHTML = "";
+
+            let filtrados = agendamentos.filter(a => {
+                const matchMedico = !filtroMedico || a.medicoNome === filtroMedico;
+                const matchData = !filtroData || a.data === filtroData;
+                return matchMedico && matchData;
+            });
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">Nenhum paciente agendado para o filtro selecionado.</td></tr>`;
+                return;
+            }
+
+            filtrados.forEach(a => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-slate-800">${a.data}<br><span class="text-xs text-slate-500">${a.hora} hs</span></td>
+                    <td class="p-3 font-bold text-slate-800">${a.pacienteNome}</td>
+                    <td class="p-3">CPF: ${a.cpf}<br>SUS: ${a.sus}</td>
+                    <td class="p-3"><span class="font-medium text-sky-800">${a.exame}</span><br>${a.medicoNome}</td>
+                    <td class="p-3">${a.agenteNome}<br><span class="text-sky-800 font-semibold">${a.unidadeSaude}</span></td>
+                    <td class="p-3">${a.marcadoPor}</td>
+                    <td class="p-3 text-center"><span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Confirmado</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function carregarListaNominalMedico() {
+            const tbody = document.getElementById("tbody-lista-medico");
+            tbody.innerHTML = "";
+
+            if (!currentMedicoObj) return;
+
+            let meusAgendamentos = agendamentos.filter(a => a.medicoId === currentMedicoObj.id);
+
+            if (meusAgendamentos.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">Nenhum paciente agendado para você até o momento.</td></tr>`;
+                return;
+            }
+
+            meusAgendamentos.forEach(a => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-slate-800">${a.data}<br><span class="text-xs text-slate-500">${a.hora} hs</span></td>
+                    <td class="p-3 font-bold text-slate-800">${a.pacienteNome}</td>
+                    <td class="p-3">${a.cpf}</td>
+                    <td class="p-3">${a.sus}</td>
+                    <td class="p-3 font-medium text-sky-800">${a.exame}</td>
+                    <td class="p-3">${a.telefone}</td>
+                    <td class="p-3">${a.unidadeSaude}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function limparFiltrosAgenda() {
+            document.getElementById("agenda-filtro-medico").value = "";
+            document.getElementById("agenda-filtro-data").value = "";
+            carregarPacientesAgendaAberta();
+        }
+
+        function abrirAgendaMedico(e) {
+            e.preventDefault();
+            const medicoId = parseInt(document.getElementById("abrir-agenda-medico-id").value);
+            const data = document.getElementById("abrir-agenda-data").value;
+            const hora = document.getElementById("abrir-agenda-hora").value;
+            const vagas = parseInt(document.getElementById("abrir-agenda-vagas").value);
+
+            agendas.push({ id: agendas.length + 1, medicoId, data, hora, vagasTotal: vagas, vagasOcupadas: 0 });
+            e.target.reset();
+            alert("Agenda aberta com sucesso!");
+        }
+
+        function atualizarSelects() {
+            const selectMedicoAgenda = document.getElementById("abrir-agenda-medico-id");
+            const selectFiltro = document.getElementById("agenda-filtro-medico");
+            const selectExame = document.getElementById("exame-tipo");
+
+            selectMedicoAgenda.innerHTML = '<option value="">Selecione o médico...</option>';
+            selectFiltro.innerHTML = '<option value="">Todos os Médicos / Exames</option>';
+            selectExame.innerHTML = '<option value="">Selecione o exame...</option>';
+
+            const examesSet = new Set();
+
+            medicos.forEach(m => {
+                selectMedicoAgenda.innerHTML += `<option value="${m.id}">${m.nome} (${m.crm})</option>`;
+                selectFiltro.innerHTML += `<option value="${m.nome}">${m.nome}</option>`;
+                m.exames.forEach(e => examesSet.add(e));
+            });
+
+            examesSet.forEach(e => {
+                selectExame.innerHTML += `<option value="${e}">${e}</option>`;
+            });
+        }
+
+        function filtrarMedicosPorExame() {
+            const exame = document.getElementById("exame-tipo").value;
+            const selectMed = document.getElementById("medico-select");
+            selectMed.innerHTML = '<option value="">Selecione o médico...</option>';
+
+            medicos.filter(m => m.exames.includes(exame)).forEach(m => {
+                selectMed.innerHTML += `<option value="${m.id}">${m.nome}</option>`;
+            });
+        }
+
+        function carregarAgendasDisponiveis() {
+            const medicoId = parseInt(document.getElementById("medico-select").value);
+            const selectAgenda = document.getElementById("agenda-slot");
+            selectAgenda.innerHTML = '<option value="">Selecione a data/vaga...</option>';
+
+            agendas.filter(a => a.medicoId === medicoId && a.vagasOcupadas < a.vagasTotal).forEach(a => {
+                selectAgenda.innerHTML += `<option value="${a.id}">${a.data} às ${a.hora} hs (${a.vagasTotal - a.vagasOcupadas} vagas restantes)</option>`;
+            });
+        }
+
+        function salvarAgendamento(e) {
+            e.preventDefault();
+            const agendaId = parseInt(document.getElementById("agenda-slot").value);
+            const agendaObj = agendas.find(a => a.id === agendaId);
+            const medicoObj = medicos.find(m => m.id === agendaObj.medicoId);
+
+            const novo = {
+                id: agendamentos.length + 1,
+                pacienteNome: document.getElementById("paciente-nome").value,
+                cpf: document.getElementById("paciente-cpf").value,
+                sus: document.getElementById("paciente-sus").value,
+                telefone: document.getElementById("paciente-telefone").value,
+                agenteNome: document.getElementById("agente-nome").value,
+                unidadeSaude: document.getElementById("unidade-saude-select").value,
+                exame: document.getElementById("exame-tipo").value,
+                medicoId: medicoObj.id,
+                medicoNome: medicoObj.nome,
+                data: agendaObj.data,
+                hora: agendaObj.hora,
+                marcadoPor: currentUserName
+            };
+
+            agendaObj.vagasOcupadas++;
+            agendamentos.push(novo);
+            e.target.reset();
+            alert("Agendamento realizado com sucesso!");
+            switchTab('agenda-aberta');
+        }
+
+        // CÁLCULO E EXIBIÇÃO DO RANKING NO PAINEL DO GESTOR
+        function atualizarDashboard() {
+            document.getElementById("dash-total").innerText = agendamentos.length;
+            document.getElementById("dash-medicos").innerText = medicos.length;
+            document.getElementById("dash-ubss").innerText = unidaesSaude.length;
+
+            const rankingBody = document.getElementById("tbody-ranking-ubs");
+            rankingBody.innerHTML = "";
+
+            if (unidaesSaude.length === 0) {
+                rankingBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhuma UBS cadastrada no sistema.</td></tr>`;
+                return;
+            }
+
+            // Contabiliza exames por UBS
+            const contagem = {};
+            unidaesSaude.forEach(ubs => contagem[ubs] = 0);
+
+            agendamentos.forEach(a => {
+                if (contagem[a.unidadeSaude] !== undefined) {
+                    contagem[a.unidadeSaude]++;
+                } else {
+                    contagem[a.unidadeSaude] = 1;
+                }
+            });
+
+            // Ordena o ranking de maior para menor
+            const rankingOrdenado = Object.keys(contagem)
+                .map(ubs => ({ ubs, total: contagem[ubs] }))
+                .sort((a, b) => b.total - a.total);
+
+            const totalGeral = agendamentos.length || 1;
+
+            rankingOrdenado.forEach((item, index) => {
+                const percentual = Math.round((item.total / totalGeral) * 100);
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 border-b border-slate-100";
+                
+                let badgePosicao = `<span class="font-bold text-slate-600">#${index + 1}</span>`;
+                if (index === 0) badgePosicao = `<span class="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 rounded-full">1º 🏆</span>`;
+                if (index === 1) badgePosicao = `<span class="bg-slate-200 text-slate-800 text-xs font-bold px-2 py-0.5 rounded-full">2º 🥈</span>`;
+                if (index === 2) badgePosicao = `<span class="bg-amber-700/20 text-amber-900 text-xs font-bold px-2 py-0.5 rounded-full">3º 🥉</span>`;
+
+                tr.innerHTML = `
+                    <td class="p-3 text-center">${badgePosicao}</td>
+                    <td class="p-3 font-semibold text-slate-800">${item.ubs}</td>
+                    <td class="p-3 text-center font-bold text-sky-800">${item.total} paciente(s)</td>
+                    <td class="p-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                                <div class="bg-sky-600 h-2.5 rounded-full" style="width: ${agendamentos.length > 0 ? percentual : 0}%"></div>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-500">${agendamentos.length > 0 ? percentual : 0}%</span>
+                        </div>
+                    </td>
+                `;
+                rankingBody.appendChild(tr);
+            });
+        }
+
+        window.onload = function() {
+            ajustarCamposLogin();
+            atualizarSelectUBS();
+        };
+    </script>
+</body>
+</html>
